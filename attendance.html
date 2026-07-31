@@ -1,0 +1,1411 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학급 출결 입력</title>
+
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --line: #dfe3e8;
+    --text: #1c2126;
+    --muted: #6b7683;
+    --accent: #2563eb;
+    --normal: #16a34a;
+    --grace: #d97706;
+    --late: #dc2626;
+    --absent: #6b7280;
+    --warn-bg: #fff8e1;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+
+  h1 { font-size: 19px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+
+  header.top {
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 14px;
+  }
+  header.top .sub { color: var(--muted); font-size: 13px; }
+
+  nav.tabs { display: flex; gap: 4px; margin-bottom: 14px; flex-wrap: wrap; }
+  nav.tabs button {
+    padding: 8px 16px; border: 1px solid var(--line); background: var(--card);
+    border-radius: 6px; cursor: pointer; font: inherit; color: var(--muted);
+  }
+  nav.tabs button[aria-selected="true"] {
+    background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+  }
+
+  section[hidden] { display: none; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px; margin-bottom: 14px;
+  }
+
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 10px; }
+  .grow { flex: 1; }
+  label.field { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+
+  button, input, select, textarea { font: inherit; color: inherit; }
+
+  input[type="text"], input[type="date"], input[type="month"], select, textarea {
+    padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: #fff;
+  }
+  textarea { width: 100%; min-height: 150px; resize: vertical; font-family: Consolas, monospace; font-size: 13px; }
+
+  .btn {
+    padding: 7px 14px; border: 1px solid var(--line); background: #fff;
+    border-radius: 5px; cursor: pointer;
+  }
+  .btn:hover { background: #f0f2f5; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  .scroll { overflow-x: auto; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; white-space: nowrap; }
+  thead th { background: #f0f2f5; font-weight: 600; position: sticky; top: 0; }
+  td.num, th.num { text-align: right; }
+
+  /* 입력 표 */
+  #inputTable td.no { color: var(--muted); text-align: right; width: 44px; }
+  #inputTable td.name { font-weight: 600; min-width: 90px; }
+  #inputTable input.time {
+    width: 72px; text-align: center; font-family: Consolas, monospace; font-size: 15px;
+  }
+  #inputTable tr.is-absent input.time { background: #f0f2f5; color: var(--muted); }
+  #inputTable tr.needs-reason { background: var(--warn-bg); }
+  #inputTable td.verdict { min-width: 150px; }
+  #inputTable button.absentBtn {
+    padding: 4px 10px; border: 1px solid var(--line); background: #fff;
+    border-radius: 5px; cursor: pointer; font-size: 13px; color: var(--muted);
+  }
+  #inputTable tr.is-absent button.absentBtn {
+    background: var(--absent); border-color: var(--absent); color: #fff; font-weight: 600;
+  }
+  select.reasonSel[hidden] { display: none; }
+
+  .tag { font-weight: 600; }
+  .tag.normal { color: var(--normal); }
+  .tag.grace  { color: var(--grace); }
+  .tag.late   { color: var(--late); }
+  .tag.absent { color: var(--absent); }
+
+  .summary {
+    display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
+    padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .saved { color: var(--normal); font-size: 13px; margin-left: auto; }
+
+  .note { color: var(--muted); font-size: 13px; }
+  .banner {
+    padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 14px;
+    background: var(--warn-bg); border: 1px solid #f0d48a;
+  }
+  .banner.bad { background: #fdecec; border-color: #f3b4b4; }
+  .banner[hidden] { display: none; }
+
+  tr.detail td { background: #fafbfc; white-space: normal; font-size: 13px; color: var(--muted); }
+  tbody tr.statRow { cursor: pointer; }
+  tbody tr.statRow:hover { background: #f0f6ff; }
+  tr.retired td.name::after { content: " (명단 외)"; color: var(--muted); font-weight: 400; font-size: 12px; }
+
+  thead th.sortable { cursor: pointer; }
+  thead th.sortable:hover { color: var(--accent); }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>학급 출결 입력</h1>
+    <span class="sub" id="topClass"></span>
+    <span class="sub" id="topRule"></span>
+  </header>
+
+  <div class="banner bad" id="storageWarn" hidden></div>
+  <div class="banner" id="backupNag" hidden></div>
+
+  <nav class="tabs">
+    <button data-tab="input"    aria-selected="true">출결 입력</button>
+    <button data-tab="stats"    aria-selected="false">누적 통계</button>
+    <button data-tab="settings" aria-selected="false">설정</button>
+  </nav>
+
+  <!-- ══════════ 입력 탭 ══════════ -->
+  <section id="tab-input">
+    <div class="card">
+      <div class="row">
+        <button class="btn" id="dayPrev" title="이전 날">◀</button>
+        <input type="date" id="dateInput">
+        <strong id="dateLabel"></strong>
+        <button class="btn" id="dayNext" title="다음 날">▶</button>
+        <button class="btn" id="dayToday">오늘</button>
+        <span class="grow"></span>
+        <label class="field">
+          <input type="checkbox" id="schoolDay">
+          이 날을 수업일로 집계
+        </label>
+      </div>
+      <p class="note" id="schoolDayHint" style="margin:8px 0 0">
+        제때 등교한 학생은 <strong>빈칸으로 두면 됩니다.</strong> 늦은 학생의 시각만 입력하세요
+        (숫자만 쳐도 됩니다: <code>912</code> → <code>09:12</code>). Enter로 다음 학생으로 이동.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="scroll">
+        <table id="inputTable">
+          <thead>
+            <tr>
+              <th class="num">번호</th><th>이름</th><th>등교 시각</th><th>판정</th><th>지각 사유</th><th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note" id="emptyRoster" hidden>
+        등록된 학생이 없습니다. <strong>설정</strong> 탭에서 명단을 붙여넣어 주세요.
+      </p>
+      <div class="summary" id="daySummary"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ 통계 탭 ══════════ -->
+  <section id="tab-stats" hidden>
+    <div class="card">
+      <div class="row">
+        <label class="field">시작 <input type="date" id="statFrom"></label>
+        <label class="field">종료 <input type="date" id="statTo"></label>
+        <button class="btn" id="statAll">전체 기간</button>
+        <button class="btn" id="statMonth">이번 달</button>
+        <span class="grow"></span>
+        <span class="note" id="statDays"></span>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="expXlsx">엑셀(.xlsx) 내보내기</button>
+        <button class="btn" id="expCsvStat">누적통계 CSV</button>
+        <button class="btn" id="expCsvDaily">일별기록 CSV</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="scroll">
+        <table id="statTable">
+          <thead>
+            <tr>
+              <th class="num sortable" data-sort="no">번호</th>
+              <th class="sortable" data-sort="name">이름</th>
+              <th class="num sortable" data-sort="normal">정상</th>
+              <th class="num sortable" data-sort="grace">유예</th>
+              <th class="num sortable" data-sort="late">지각 합</th>
+              <th class="num sortable" data-sort="r_미인정">미인정</th>
+              <th class="num sortable" data-sort="r_질병">질병</th>
+              <th class="num sortable" data-sort="r_출석인정">출석인정</th>
+              <th class="num sortable" data-sort="r_기타">기타</th>
+              <th class="num sortable" data-sort="r_미선택">사유 미선택</th>
+              <th class="num sortable" data-sort="absent">미등교</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note">행을 클릭하면 그 학생의 날짜별 내역이 펼쳐집니다. 열 머리글을 누르면 정렬됩니다.</p>
+    </div>
+  </section>
+
+  <!-- ══════════ 설정 탭 ══════════ -->
+  <section id="tab-settings" hidden>
+    <div class="card">
+      <h2>학급 및 기준 시각</h2>
+      <div class="row">
+        <label class="field">학급 이름
+          <input type="text" id="setClass" placeholder="3학년 2반" size="14">
+        </label>
+        <label class="field">유예 시작
+          <input type="text" id="setOnTime" size="6" placeholder="08:40">
+        </label>
+        <label class="field">지각 기준
+          <input type="text" id="setLateAfter" size="6" placeholder="08:50">
+        </label>
+        <button class="btn primary" id="setSave">저장</button>
+      </div>
+      <p class="note" id="ruleExplain" style="margin:10px 0 0"></p>
+    </div>
+
+    <div class="card">
+      <h2>학생 명단</h2>
+      <p class="note">
+        엑셀에서 <strong>번호·이름 두 열을 복사해 아래에 붙여넣으세요</strong> (Ctrl+V).
+        <code>번호[Tab]이름</code>, <code>번호,이름</code>, <code>1 김민준</code>, 이름만 있는 줄 모두 인식합니다.
+      </p>
+      <textarea id="rosterText" placeholder="1&#9;김민준&#10;2&#9;이서연&#10;3&#9;박지호&#10;4&#9;최수아"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="rosterPreview">미리보기</button>
+        <button class="btn primary" id="rosterApply" disabled>적용</button>
+        <button class="btn" id="rosterLoadCurrent">현재 명단 불러오기</button>
+      </div>
+      <div id="rosterResult" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>데이터 백업</h2>
+      <p class="note">
+        입력한 내용은 이 브라우저 안에만 저장됩니다.
+        <strong>브라우저 데이터를 지우거나 다른 PC로 옮기면 사라지므로</strong>, 주기적으로 백업 파일을 내려두세요.
+      </p>
+      <div class="row">
+        <button class="btn primary" id="expBackup">백업 내보내기 (.json)</button>
+        <button class="btn" id="impBackupBtn">백업 복원</button>
+        <input type="file" id="impBackupFile" accept=".json,application/json" hidden>
+      </div>
+      <p class="note" id="storageInfo" style="margin:10px 0 0"></p>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+/* ═══════════════════════════════════════════════════════════
+   상수 및 상태
+   ═══════════════════════════════════════════════════════════ */
+
+const STORAGE_KEY = "attendance.v1";
+const REASONS = ["미인정", "질병", "출석인정", "기타"];
+const REASON_COLS = [...REASONS, "미선택"];   // 통계 표의 사유 열 (미선택 = 지각인데 사유 안 고른 것)
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const KINDS = {
+  normal: { label: "정상 출석",  cls: "normal" },
+  grace:  { label: "유예 등교",  cls: "grace"  },
+  late:   { label: "지각",       cls: "late"   },
+  absent: { label: "미등교",     cls: "absent" },
+};
+
+function emptyDB() {
+  return {
+    version: 1,
+    settings: { className: "", onTime: "08:40", lateAfter: "08:50" },
+    students: [],   // { id, no, name, retired? }
+    records: {},    // { "YYYY-MM-DD": { studentId: { time?, reason?, absent? } } }
+    days: {},       // { "YYYY-MM-DD": true }  ← 수업일 집합. 정상 출석 횟수 계산에 필요
+    lastBackup: null,
+  };
+}
+
+let DB = emptyDB();
+const state = {
+  tab: "input",
+  date: ymd(new Date()),
+  statFrom: "",
+  statTo: "",
+  sortKey: "no",
+  sortAsc: true,
+  expanded: null,       // 통계에서 펼친 학생 id
+  pendingRoster: null,  // 미리보기 후 적용 대기 중인 명단
+  storageOK: true,
+};
+
+/* ═══════════════════════════════════════════════════════════
+   작은 유틸
+   ═══════════════════════════════════════════════════════════ */
+
+const $  = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function ymd(d) {
+  return d.getFullYear() + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+}
+
+/** "YYYY-MM-DD" → Date (로컬 기준. new Date(문자열)은 UTC로 해석돼 하루 밀릴 수 있어 쓰지 않는다) */
+function fromYmd(s) {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function weekdayOf(dateStr) { return WEEKDAYS[fromYmd(dateStr).getDay()]; }
+
+function shiftDate(dateStr, delta) {
+  const d = fromYmd(dateStr);
+  d.setDate(d.getDate() + delta);
+  return ymd(d);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function escapeXml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
+}
+
+/* ── 시각 파싱 ─────────────────────────────────────────────
+   사용자가 숫자만 쳐도 받아준다:  912 → 09:12,  847 → 08:47,
+   0912 → 09:12,  8 → 08:00,  8:47 → 08:47
+   반환값은 자정 기준 분(minute). 해석 불가면 null. */
+function parseTimeInput(raw) {
+  if (raw == null) return null;
+  const t = String(raw).trim();
+  if (!t) return null;
+
+  let h, m;
+  if (t.includes(":")) {
+    const p = t.split(":");
+    h = parseInt(p[0], 10);
+    m = p[1] === "" || p[1] == null ? 0 : parseInt(p[1], 10);
+  } else {
+    const d = t.replace(/\D/g, "");
+    if (!d) return null;
+    if (d.length <= 2)      { h = parseInt(d, 10);            m = 0; }
+    else if (d.length === 3){ h = parseInt(d[0], 10);         m = parseInt(d.slice(1), 10); }
+    else if (d.length === 4){ h = parseInt(d.slice(0, 2), 10); m = parseInt(d.slice(2), 10); }
+    else return null;
+  }
+
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+function minToStr(min) {
+  return String(Math.floor(min / 60)).padStart(2, "0") + ":" +
+         String(min % 60).padStart(2, "0");
+}
+
+/* ── 구간 판정 ─────────────────────────────────────────────
+   미등교 토글            → absent
+   빈칸                   → normal  (제때 온 학생은 입력 생략)
+   시각 <  onTime         → normal
+   onTime ≤ 시각 ≤ lateAfter → grace
+   시각 >  lateAfter      → late (사유 필요)
+
+   "8시 40분 이전"·"8시 50분 이후"를 문자 그대로 해석해 정각은 중간 구간에 넣는다.
+   학교 규정이 다르면 이 함수의 부등호만 고치면 된다. */
+function classify(rec, settings) {
+  if (!rec) return { kind: "normal" };
+  if (rec.absent) return { kind: "absent" };
+
+  const t = parseTimeInput(rec.time);
+  if (t === null) return { kind: "normal" };
+
+  const a = parseTimeInput(settings.onTime);
+  const b = parseTimeInput(settings.lateAfter);
+  if (a === null || b === null) return { kind: "normal" };
+
+  if (t < a) return { kind: "normal" };
+  if (t <= b) return { kind: "grace" };
+  return { kind: "late", reason: rec.reason || "" };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   저장 / 불러오기
+   ═══════════════════════════════════════════════════════════ */
+
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch (e) {
+    state.storageOK = false;
+    return;
+  }
+  if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw);
+    DB = migrate(parsed);
+  } catch (e) {
+    console.error("저장된 데이터를 읽지 못했습니다", e);
+  }
+}
+
+/** 예전/불완전한 데이터도 깨지지 않게 기본값으로 채워 넣는다 */
+function migrate(obj) {
+  const db = emptyDB();
+  if (!obj || typeof obj !== "object") return db;
+  Object.assign(db.settings, obj.settings || {});
+  if (Array.isArray(obj.students)) db.students = obj.students.filter((s) => s && s.id && s.name);
+  if (obj.records && typeof obj.records === "object") db.records = obj.records;
+  if (obj.days && typeof obj.days === "object") db.days = obj.days;
+  else {
+    // days가 없던 데이터: 기록이 있는 날짜를 수업일로 간주
+    for (const d of Object.keys(db.records)) db.days[d] = true;
+  }
+  db.lastBackup = obj.lastBackup || null;
+  return db;
+}
+
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 300);
+  flashSaved("저장 중…");
+}
+
+function saveNow() {
+  if (!state.storageOK) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+    flashSaved("자동 저장됨 ✓");
+  } catch (e) {
+    state.storageOK = false;
+    renderBanners();
+    flashSaved("저장 실패");
+  }
+}
+
+function flashSaved(msg) {
+  const el = $("#savedFlag");
+  if (el) el.textContent = msg;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   기록 조작
+   ═══════════════════════════════════════════════════════════ */
+
+function activeStudents() {
+  return DB.students.filter((s) => !s.retired).sort((a, b) => (a.no || 0) - (b.no || 0));
+}
+
+function getRec(date, id, create) {
+  let day = DB.records[date];
+  if (!day) {
+    if (!create) return null;
+    day = DB.records[date] = {};
+  }
+  let rec = day[id];
+  if (!rec) {
+    if (!create) return null;
+    rec = day[id] = {};
+  }
+  return rec;
+}
+
+/** 아무 내용도 없는 기록은 지운다 (정상 출석 = 기록 없음) */
+function pruneRec(date, id) {
+  const day = DB.records[date];
+  if (!day) return;
+  const rec = day[id];
+  if (rec) {
+    if (rec.absent) { delete rec.time; delete rec.reason; }
+    if (!rec.absent && !rec.time) delete day[id];
+  }
+  if (Object.keys(day).length === 0) delete DB.records[date];
+}
+
+function markSchoolDay(date) {
+  if (!DB.days[date]) {
+    DB.days[date] = true;
+    const cb = $("#schoolDay");
+    if (cb && state.date === date) cb.checked = true;
+  }
+}
+
+function schoolDaysIn(from, to) {
+  return Object.keys(DB.days)
+    .filter((d) => DB.days[d])
+    .filter((d) => (!from || d >= from) && (!to || d <= to))
+    .sort();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   집계
+   ═══════════════════════════════════════════════════════════ */
+
+function aggregate(from, to) {
+  const days = schoolDaysIn(from, to);
+  const rows = new Map();
+
+  for (const st of DB.students) {
+    const reasons = {};
+    for (const r of REASON_COLS) reasons[r] = 0;
+    rows.set(st.id, { st, normal: 0, grace: 0, late: 0, absent: 0, reasons, detail: [] });
+  }
+
+  for (const day of days) {
+    const recs = DB.records[day] || {};
+    for (const id of Object.keys(recs)) {
+      const row = rows.get(id);
+      if (!row) continue;               // 명단에서 완전히 사라진 id
+      const v = classify(recs[id], DB.settings);
+      if (v.kind === "grace") row.grace++;
+      else if (v.kind === "absent") row.absent++;
+      else if (v.kind === "late") {
+        row.late++;
+        const key = REASONS.includes(v.reason) ? v.reason : "미선택";
+        row.reasons[key]++;
+      }
+      if (v.kind !== "normal") row.detail.push({ day, v, rec: recs[id] });
+    }
+  }
+
+  for (const row of rows.values()) {
+    row.normal = Math.max(0, days.length - row.grace - row.late - row.absent);
+    row.detail.sort((a, b) => (a.day < b.day ? -1 : 1));
+  }
+
+  return { days, rows: Array.from(rows.values()) };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   렌더 — 공통
+   ═══════════════════════════════════════════════════════════ */
+
+function renderAll() {
+  renderHeader();
+  renderBanners();
+  renderInput();
+  renderStats();
+  renderSettings();
+}
+
+function renderHeader() {
+  const s = DB.settings;
+  $("#topClass").textContent = s.className || "(학급 이름 미설정)";
+  $("#topRule").textContent = `기준 ${s.onTime} / ${s.lateAfter}`;
+}
+
+function renderBanners() {
+  const warn = $("#storageWarn");
+  if (!state.storageOK) {
+    warn.hidden = false;
+    warn.innerHTML =
+      "<strong>이 브라우저에서 자동 저장을 쓸 수 없습니다.</strong> " +
+      "입력한 내용이 새로고침하면 사라집니다. 작업을 끝내면 반드시 " +
+      "<strong>설정 → 백업 내보내기</strong>로 파일을 저장하고, 다음에 <strong>백업 복원</strong>으로 이어서 쓰세요. " +
+      "(다른 브라우저에서 열면 해결되는 경우가 많습니다.)";
+  } else {
+    warn.hidden = true;
+  }
+
+  const nag = $("#backupNag");
+  const days = daysSinceBackup();
+  if (state.storageOK && days !== null && days >= 30) {
+    nag.hidden = false;
+    nag.innerHTML = `마지막 백업이 <strong>${days}일 전</strong>입니다. 설정 탭에서 백업 파일을 한 번 내려두세요.`;
+  } else if (state.storageOK && days === null && Object.keys(DB.records).length > 0) {
+    nag.hidden = false;
+    nag.innerHTML = "아직 백업을 한 번도 하지 않았습니다. 설정 탭에서 <strong>백업 내보내기</strong>를 권합니다.";
+  } else {
+    nag.hidden = true;
+  }
+}
+
+function daysSinceBackup() {
+  if (!DB.lastBackup) return null;
+  const diff = Date.now() - new Date(DB.lastBackup).getTime();
+  if (!Number.isFinite(diff)) return null;
+  return Math.floor(diff / 86400000);
+}
+
+function switchTab(tab) {
+  state.tab = tab;
+  for (const btn of $$("nav.tabs button")) {
+    btn.setAttribute("aria-selected", String(btn.dataset.tab === tab));
+  }
+  $("#tab-input").hidden    = tab !== "input";
+  $("#tab-stats").hidden    = tab !== "stats";
+  $("#tab-settings").hidden = tab !== "settings";
+  if (tab === "stats") renderStats();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   렌더 — 입력 탭
+   ═══════════════════════════════════════════════════════════ */
+
+function renderInput() {
+  const date = state.date;
+  $("#dateInput").value = date;
+  $("#dateLabel").textContent = `(${weekdayOf(date)})`;
+  $("#schoolDay").checked = !!DB.days[date];
+
+  const students = activeStudents();
+  const tbody = $("#inputTable tbody");
+  $("#emptyRoster").hidden = students.length > 0;
+
+  tbody.innerHTML = students.map((st) => {
+    const rec = getRec(date, st.id, false);
+    const timeVal = rec && rec.time ? rec.time : "";
+    const options = ['<option value="">사유 선택…</option>']
+      .concat(REASONS.map((r) =>
+        `<option value="${escapeHtml(r)}"${rec && rec.reason === r ? " selected" : ""}>${escapeHtml(r)}</option>`))
+      .join("");
+    return `<tr data-id="${escapeHtml(st.id)}">
+      <td class="no">${st.no ?? ""}</td>
+      <td class="name">${escapeHtml(st.name)}</td>
+      <td><input class="time" type="text" inputmode="numeric" maxlength="5"
+                 placeholder="--:--" value="${escapeHtml(timeVal)}"
+                 aria-label="${escapeHtml(st.name)} 등교 시각"></td>
+      <td class="verdict"></td>
+      <td><select class="reasonSel" aria-label="${escapeHtml(st.name)} 지각 사유">${options}</select></td>
+      <td><button class="absentBtn" type="button">미등교</button></td>
+    </tr>`;
+  }).join("");
+
+  for (const tr of tbody.children) refreshRow(tr);
+  renderDaySummary();
+}
+
+/** 한 행의 판정·사유 표시·강조만 갱신한다 (표 전체를 다시 그리면 입력 포커스가 날아간다) */
+function refreshRow(tr) {
+  const id = tr.dataset.id;
+  const rec = getRec(state.date, id, false);
+  const v = classify(rec, DB.settings);
+  const info = KINDS[v.kind];
+
+  const isAbsent = v.kind === "absent";
+  tr.classList.toggle("is-absent", isAbsent);
+  tr.querySelector("input.time").disabled = isAbsent;
+
+  const sel = tr.querySelector("select.reasonSel");
+  sel.hidden = v.kind !== "late";
+  if (v.kind === "late") sel.value = REASONS.includes(v.reason) ? v.reason : "";
+
+  tr.classList.toggle("needs-reason", v.kind === "late" && !REASONS.includes(v.reason));
+
+  let extra = "";
+  if (v.kind === "grace") extra = ` <span class="note">${DB.settings.onTime}~${DB.settings.lateAfter}</span>`;
+  else if (v.kind === "normal" && !(rec && rec.time)) extra = ` <span class="note">(빈칸)</span>`;
+
+  tr.querySelector("td.verdict").innerHTML = `<span class="tag ${info.cls}">${info.label}</span>${extra}`;
+}
+
+function renderDaySummary() {
+  const counts = { normal: 0, grace: 0, late: 0, absent: 0 };
+  let missingReason = 0;
+  for (const st of activeStudents()) {
+    const v = classify(getRec(state.date, st.id, false), DB.settings);
+    counts[v.kind]++;
+    if (v.kind === "late" && !REASONS.includes(v.reason)) missingReason++;
+  }
+  const total = activeStudents().length;
+  const parts = [
+    `재적 <strong>${total}</strong>명`,
+    `<span class="tag normal">정상 ${counts.normal}</span>`,
+    `<span class="tag grace">유예 ${counts.grace}</span>`,
+    `<span class="tag late">지각 ${counts.late}</span>`,
+    `<span class="tag absent">미등교 ${counts.absent}</span>`,
+  ];
+  if (missingReason > 0) {
+    parts.push(`<span class="tag late">⚠ 사유 미선택 ${missingReason}명</span>`);
+  }
+  $("#daySummary").innerHTML =
+    parts.join(" · ") + `<span class="saved" id="savedFlag">자동 저장됨 ✓</span>`;
+}
+
+/* ── 입력 탭 이벤트 (위임) ───────────────────────────────── */
+
+$("#inputTable").addEventListener("input", (e) => {
+  const inp = e.target.closest("input.time");
+  if (!inp) return;
+  const tr = inp.closest("tr");
+  const id = tr.dataset.id;
+
+  const min = parseTimeInput(inp.value);
+  if (min === null) {
+    const rec = getRec(state.date, id, false);
+    if (rec) { delete rec.time; delete rec.reason; }
+  } else {
+    getRec(state.date, id, true).time = minToStr(min);
+  }
+  pruneRec(state.date, id);
+  markSchoolDay(state.date);
+  refreshRow(tr);
+  renderDaySummary();
+  save();
+});
+
+/** 포커스가 빠질 때 09:12 형태로 정돈해 보여준다 */
+$("#inputTable").addEventListener("focusout", (e) => {
+  const inp = e.target.closest("input.time");
+  if (!inp) return;
+  const rec = getRec(state.date, inp.closest("tr").dataset.id, false);
+  inp.value = rec && rec.time ? rec.time : "";
+});
+
+$("#inputTable").addEventListener("keydown", (e) => {
+  const inp = e.target.closest("input.time");
+  if (!inp) return;
+  if (e.key !== "Enter" && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+
+  const inputs = Array.from($$("#inputTable input.time")).filter((i) => !i.disabled);
+  const i = inputs.indexOf(inp);
+  const next = inputs[e.key === "ArrowUp" ? i - 1 : i + 1];
+  if (next) { next.focus(); next.select(); }
+  else inp.blur();
+});
+
+$("#inputTable").addEventListener("change", (e) => {
+  const sel = e.target.closest("select.reasonSel");
+  if (!sel) return;
+  const tr = sel.closest("tr");
+  const id = tr.dataset.id;
+  const rec = getRec(state.date, id, true);
+  if (sel.value) rec.reason = sel.value; else delete rec.reason;
+  markSchoolDay(state.date);
+  refreshRow(tr);
+  renderDaySummary();
+  save();
+});
+
+$("#inputTable").addEventListener("click", (e) => {
+  const btn = e.target.closest("button.absentBtn");
+  if (!btn) return;
+  const tr = btn.closest("tr");
+  const id = tr.dataset.id;
+  const rec = getRec(state.date, id, false);
+  const nowAbsent = !(rec && rec.absent);
+
+  if (nowAbsent) {
+    const r = getRec(state.date, id, true);
+    r.absent = true;
+    delete r.time; delete r.reason;
+  } else if (rec) {
+    delete rec.absent;
+  }
+  pruneRec(state.date, id);
+  markSchoolDay(state.date);
+
+  const inp = tr.querySelector("input.time");
+  const cur = getRec(state.date, id, false);
+  inp.value = cur && cur.time ? cur.time : "";
+
+  refreshRow(tr);
+  renderDaySummary();
+  save();
+});
+
+$("#dateInput").addEventListener("change", (e) => {
+  if (e.target.value) { state.date = e.target.value; renderInput(); }
+});
+$("#dayPrev").addEventListener("click", () => { state.date = shiftDate(state.date, -1); renderInput(); });
+$("#dayNext").addEventListener("click", () => { state.date = shiftDate(state.date, 1); renderInput(); });
+$("#dayToday").addEventListener("click", () => { state.date = ymd(new Date()); renderInput(); });
+
+$("#schoolDay").addEventListener("change", (e) => {
+  if (e.target.checked) DB.days[state.date] = true;
+  else delete DB.days[state.date];
+  save();
+  renderBanners();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   렌더 — 통계 탭
+   ═══════════════════════════════════════════════════════════ */
+
+function renderStats() {
+  $("#statFrom").value = state.statFrom;
+  $("#statTo").value = state.statTo;
+
+  const { days, rows } = aggregate(state.statFrom, state.statTo);
+  $("#statDays").textContent =
+    days.length === 0
+      ? "집계 대상 수업일이 없습니다"
+      : `수업일 ${days.length}일 (${days[0]} ~ ${days[days.length - 1]})`;
+
+  const key = state.sortKey;
+  const val = (r) => {
+    if (key === "no") return r.st.no ?? 0;
+    if (key === "name") return r.st.name;
+    if (key.startsWith("r_")) return r.reasons[key.slice(2)] ?? 0;
+    return r[key] ?? 0;
+  };
+  rows.sort((a, b) => {
+    const x = val(a), y = val(b);
+    const c = typeof x === "string" ? x.localeCompare(y, "ko") : x - y;
+    return state.sortAsc ? c : -c;
+  });
+
+  const tbody = $("#statTable tbody");
+  tbody.innerHTML = rows.map((r) => {
+    const cells = [
+      `<td class="num">${r.st.no ?? ""}</td>`,
+      `<td class="name">${escapeHtml(r.st.name)}</td>`,
+      `<td class="num">${r.normal}</td>`,
+      `<td class="num">${r.grace}</td>`,
+      `<td class="num"><strong>${r.late}</strong></td>`,
+      ...REASON_COLS.map((rc) => `<td class="num">${r.reasons[rc]}</td>`),
+      `<td class="num">${r.absent}</td>`,
+    ].join("");
+    const main = `<tr class="statRow${r.st.retired ? " retired" : ""}" data-id="${escapeHtml(r.st.id)}">${cells}</tr>`;
+    if (state.expanded !== r.st.id) return main;
+
+    const body = r.detail.length === 0
+      ? "이 기간에 특이사항이 없습니다."
+      : r.detail.map((d) => {
+          const info = KINDS[d.v.kind];
+          const bits = [`${d.day} (${weekdayOf(d.day)})`, info.label];
+          if (d.rec.time) bits.push(d.rec.time);
+          if (d.v.kind === "late") bits.push(REASONS.includes(d.v.reason) ? d.v.reason : "사유 미선택");
+          return bits.join(" · ");
+        }).join("<br>");
+    return main + `<tr class="detail"><td colspan="11">${body}</td></tr>`;
+  }).join("");
+
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="11" class="note">학생 명단이 비어 있습니다.</td></tr>`;
+  }
+}
+
+$("#statTable").addEventListener("click", (e) => {
+  const th = e.target.closest("th.sortable");
+  if (th) {
+    const k = th.dataset.sort;
+    if (state.sortKey === k) state.sortAsc = !state.sortAsc;
+    else { state.sortKey = k; state.sortAsc = k === "no" || k === "name"; }
+    renderStats();
+    return;
+  }
+  const tr = e.target.closest("tr.statRow");
+  if (tr) {
+    state.expanded = state.expanded === tr.dataset.id ? null : tr.dataset.id;
+    renderStats();
+  }
+});
+
+$("#statFrom").addEventListener("change", (e) => { state.statFrom = e.target.value; renderStats(); });
+$("#statTo").addEventListener("change", (e) => { state.statTo = e.target.value; renderStats(); });
+$("#statAll").addEventListener("click", () => {
+  state.statFrom = ""; state.statTo = ""; renderStats();
+});
+$("#statMonth").addEventListener("click", () => {
+  const now = new Date();
+  state.statFrom = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
+  state.statTo   = ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  renderStats();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   렌더 — 설정 탭
+   ═══════════════════════════════════════════════════════════ */
+
+function renderSettings() {
+  const s = DB.settings;
+  $("#setClass").value = s.className;
+  $("#setOnTime").value = s.onTime;
+  $("#setLateAfter").value = s.lateAfter;
+  $("#ruleExplain").innerHTML =
+    `현재 규칙 — ` +
+    `<span class="tag normal">${escapeHtml(s.onTime)} 이전 = 정상</span> · ` +
+    `<span class="tag grace">${escapeHtml(s.onTime)}~${escapeHtml(s.lateAfter)} = 유예</span> · ` +
+    `<span class="tag late">${escapeHtml(s.lateAfter)} 이후 = 지각(사유 선택)</span>. ` +
+    `정각(${escapeHtml(s.onTime)}, ${escapeHtml(s.lateAfter)})은 유예로 봅니다.`;
+
+  const d = daysSinceBackup();
+  $("#storageInfo").textContent = DB.lastBackup
+    ? `마지막 백업: ${DB.lastBackup.slice(0, 10)} (${d}일 전) · 학생 ${DB.students.length}명 · 수업일 ${Object.keys(DB.days).length}일`
+    : `백업 기록 없음 · 학생 ${DB.students.length}명 · 수업일 ${Object.keys(DB.days).length}일`;
+}
+
+$("#setSave").addEventListener("click", () => {
+  const on = parseTimeInput($("#setOnTime").value);
+  const la = parseTimeInput($("#setLateAfter").value);
+  if (on === null || la === null) { alert("기준 시각을 08:40 형태로 입력해 주세요."); return; }
+  if (on > la) { alert("유예 시작이 지각 기준보다 늦을 수 없습니다."); return; }
+
+  DB.settings.className = $("#setClass").value.trim();
+  DB.settings.onTime = minToStr(on);
+  DB.settings.lateAfter = minToStr(la);
+  saveNow();
+  renderAll();
+  alert("저장했습니다.");
+});
+
+/* ── 명단 파싱 / 병합 ───────────────────────────────────── */
+
+function parseRoster(text) {
+  const out = [];
+  for (const rawLine of String(text).split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    let parts = line.split(/[\t,;]+|\s{2,}/).map((p) => p.trim()).filter(Boolean);
+    let no = null, name = null;
+
+    if (parts.length >= 2 && /^\d+$/.test(parts[0])) {
+      no = parseInt(parts[0], 10);
+      name = parts.slice(1).join(" ");
+    } else if (parts.length === 1) {
+      const m = parts[0].match(/^(\d+)\s*[.)]?\s+(.+)$/);   // "1 김민준", "1. 김민준"
+      if (m) { no = parseInt(m[1], 10); name = m[2].trim(); }
+      else name = parts[0];
+    } else {
+      name = parts.join(" ");
+    }
+
+    if (name) out.push({ no, name });
+  }
+
+  let seq = 0;
+  for (const r of out) {
+    if (r.no == null) r.no = ++seq;
+    else seq = r.no;
+  }
+  return out;
+}
+
+let idSeq = 0;
+function newId() {
+  idSeq++;
+  return "s" + Date.now().toString(36) + idSeq.toString(36);
+}
+
+/** 이름이 같으면 기존 id를 재사용해 과거 기록을 잇는다. 빠진 학생은 지우지 않고 retired 표시만. */
+function mergeRoster(parsed) {
+  const byName = new Map();
+  for (const st of DB.students) if (!byName.has(st.name)) byName.set(st.name, st);
+
+  const students = [];
+  const added = [], kept = [];
+  const seenIds = new Set();
+
+  for (const p of parsed) {
+    const found = byName.get(p.name);
+    if (found && !seenIds.has(found.id)) {
+      students.push({ id: found.id, no: p.no, name: p.name });
+      seenIds.add(found.id);
+      kept.push(p.name);
+    } else {
+      students.push({ id: newId(), no: p.no, name: p.name });
+      added.push(p.name);
+    }
+  }
+
+  const retired = [];
+  for (const st of DB.students) {
+    if (seenIds.has(st.id)) continue;
+    const hasHistory = Object.values(DB.records).some((day) => day[st.id]);
+    students.push({ ...st, retired: true });
+    retired.push(st.name + (hasHistory ? " (기록 있음 → 보존)" : ""));
+  }
+
+  return { students, added, kept, retired };
+}
+
+$("#rosterLoadCurrent").addEventListener("click", () => {
+  $("#rosterText").value = activeStudents().map((s) => `${s.no}\t${s.name}`).join("\n");
+  $("#rosterResult").innerHTML = "";
+  $("#rosterApply").disabled = true;
+  state.pendingRoster = null;
+});
+
+$("#rosterPreview").addEventListener("click", () => {
+  const parsed = parseRoster($("#rosterText").value);
+  const box = $("#rosterResult");
+
+  if (parsed.length === 0) {
+    box.innerHTML = `<p class="note">인식된 학생이 없습니다. 붙여넣은 내용을 확인해 주세요.</p>`;
+    $("#rosterApply").disabled = true;
+    state.pendingRoster = null;
+    return;
+  }
+
+  const dupes = parsed.map((p) => p.name).filter((n, i, a) => a.indexOf(n) !== i);
+  const merged = mergeRoster(parsed);
+  state.pendingRoster = merged;
+
+  const rows = parsed.map((p) => `<tr><td class="num">${p.no}</td><td>${escapeHtml(p.name)}</td></tr>`).join("");
+  box.innerHTML = `
+    <p><strong>${parsed.length}명 인식</strong> — 새로 추가 ${merged.added.length}명 ·
+       기존 유지 ${merged.kept.length}명 · 명단에서 빠짐 ${merged.retired.length}명</p>
+    ${dupes.length ? `<p class="banner">이름이 중복됩니다: ${escapeHtml([...new Set(dupes)].join(", "))}
+       — 동명이인이면 "김민준A"처럼 구분해 주세요. 그대로 적용하면 각각 별개 학생이 됩니다.</p>` : ""}
+    ${merged.added.length ? `<p class="note">추가: ${escapeHtml(merged.added.join(", "))}</p>` : ""}
+    ${merged.retired.length ? `<p class="note">빠짐(기록은 남습니다): ${escapeHtml(merged.retired.join(", "))}</p>` : ""}
+    <div class="scroll" style="max-height:220px;overflow-y:auto">
+      <table><thead><tr><th class="num">번호</th><th>이름</th></tr></thead><tbody>${rows}</tbody></table>
+    </div>
+    <p class="note">위 내용이 맞으면 <strong>적용</strong>을 누르세요.</p>`;
+  $("#rosterApply").disabled = false;
+});
+
+$("#rosterApply").addEventListener("click", () => {
+  const m = state.pendingRoster;
+  if (!m) return;
+  if (!confirm(`명단을 이 내용으로 바꿉니다.\n추가 ${m.added.length}명 / 유지 ${m.kept.length}명 / 빠짐 ${m.retired.length}명\n\n계속할까요?`)) return;
+
+  DB.students = m.students;
+  state.pendingRoster = null;
+  saveNow();
+  renderAll();
+  $("#rosterResult").innerHTML = `<p class="note">적용했습니다. 출결 입력 탭에서 확인하세요.</p>`;
+  $("#rosterApply").disabled = true;
+});
+
+/* ═══════════════════════════════════════════════════════════
+   내보내기 — 공통
+   ═══════════════════════════════════════════════════════════ */
+
+function download(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function fileStamp() {
+  const cls = (DB.settings.className || "학급").replace(/[\\/:*?"<>|\s]+/g, "_");
+  const from = state.statFrom || (schoolDaysIn("", "")[0] || ymd(new Date()));
+  const to = state.statTo || (schoolDaysIn("", "").slice(-1)[0] || ymd(new Date()));
+  return `${cls}_${from}_${to}`;
+}
+
+/** 표 하나를 셀 문자열 2차원 배열로 만든다 (xlsx와 CSV가 함께 쓴다) */
+function buildDailyTable() {
+  const { days } = aggregate(state.statFrom, state.statTo);
+  const students = DB.students
+    .slice()
+    .sort((a, b) => (a.retired ? 1 : 0) - (b.retired ? 1 : 0) || (a.no || 0) - (b.no || 0));
+
+  const head = ["번호", "이름", ...days.map((d) => `${d.slice(5).replace("-", "/")} (${weekdayOf(d)})`)];
+  const rows = students.map((st) => {
+    const cells = [st.no ?? "", st.name + (st.retired ? " (명단 외)" : "")];
+    for (const d of days) {
+      const rec = (DB.records[d] || {})[st.id];
+      const v = classify(rec, DB.settings);
+      if (v.kind === "absent") cells.push("미등교");
+      else if (v.kind === "late") cells.push(`${rec.time} ${REASONS.includes(v.reason) ? v.reason : "사유미선택"}`);
+      else if (v.kind === "grace") cells.push(rec.time);
+      else cells.push("");
+    }
+    return cells;
+  });
+  return { head, rows, days };
+}
+
+function buildStatTable() {
+  const { days, rows } = aggregate(state.statFrom, state.statTo);
+  rows.sort((a, b) => (a.st.retired ? 1 : 0) - (b.st.retired ? 1 : 0) || (a.st.no || 0) - (b.st.no || 0));
+
+  const head = ["번호", "이름", "정상", "유예", "지각 합", ...REASON_COLS.map((r) => `지각(${r})`), "미등교"];
+  const out = rows.map((r) => [
+    r.st.no ?? "",
+    r.st.name + (r.st.retired ? " (명단 외)" : ""),
+    r.normal, r.grace, r.late,
+    ...REASON_COLS.map((rc) => r.reasons[rc]),
+    r.absent,
+  ]);
+  return { head, rows: out, days };
+}
+
+/* ── CSV ────────────────────────────────────────────────── */
+
+function toCsv(head, rows) {
+  const cell = (v) => {
+    const s = v == null ? "" : String(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
+}
+
+/** Excel이 UTF-8로 알아보려면 BOM이 반드시 필요하다 (없으면 한글이 깨진다) */
+function downloadCsv(head, rows, name) {
+  const blob = new Blob(["﻿" + toCsv(head, rows)], { type: "text/csv;charset=utf-8" });
+  download(blob, name);
+}
+
+$("#expCsvStat").addEventListener("click", () => {
+  const t = buildStatTable();
+  downloadCsv(t.head, t.rows, `${fileStamp()}_누적통계.csv`);
+});
+
+$("#expCsvDaily").addEventListener("click", () => {
+  const t = buildDailyTable();
+  if (t.days.length === 0) { alert("집계할 수업일이 없습니다."); return; }
+  downloadCsv(t.head, t.rows, `${fileStamp()}_일별기록.csv`);
+});
+
+/* ═══════════════════════════════════════════════════════════
+   내보내기 — xlsx  (외부 라이브러리 없이 직접 조립)
+
+   xlsx는 정해진 XML 몇 개를 담은 zip이다. 압축 없이(stored, method 0)
+   zip을 만들면 deflate 구현이 필요 없어 의존성이 사라진다.
+   ═══════════════════════════════════════════════════════════ */
+
+function crc32(buf) {
+  let table = crc32.table;
+  if (!table) {
+    table = crc32.table = new Int32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      table[i] = c;
+    }
+  }
+  let c = -1;
+  for (let i = 0; i < buf.length; i++) c = (c >>> 8) ^ table[(c ^ buf[i]) & 0xFF];
+  return (c ^ -1) >>> 0;
+}
+
+function zipStore(files) {
+  const now = new Date();
+  const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  const enc = new TextEncoder();
+
+  const parts = [];      // 로컬 헤더 + 데이터
+  const central = [];    // 중앙 디렉터리
+  let offset = 0;
+
+  for (const f of files) {
+    const nameBytes = enc.encode(f.name);
+    const data = f.data;
+    const crc = crc32(data);
+
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);   // 로컬 파일 헤더 시그니처
+    lv.setUint16(4, 20, true);           // 필요 버전
+    lv.setUint16(6, 0x0800, true);       // 플래그: 파일명 UTF-8
+    lv.setUint16(8, 0, true);            // 압축 방식 0 = stored
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true); // 압축 크기
+    lv.setUint32(22, data.length, true); // 원본 크기
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);           // extra 길이
+    lh.set(nameBytes, 30);
+
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);   // 중앙 디렉터리 시그니처
+    cv.setUint16(4, 20, true);           // 만든 버전
+    cv.setUint16(6, 20, true);           // 필요 버전
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);           // extra
+    cv.setUint16(32, 0, true);           // comment
+    cv.setUint16(34, 0, true);           // 시작 디스크
+    cv.setUint16(36, 0, true);           // 내부 속성
+    cv.setUint32(38, 0, true);           // 외부 속성
+    cv.setUint32(42, offset, true);      // 로컬 헤더 위치
+    cd.set(nameBytes, 46);
+
+    parts.push(lh, data);
+    central.push(cd);
+    offset += lh.length + data.length;
+  }
+
+  let cdSize = 0;
+  for (const c of central) cdSize += c.length;
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);     // EOCD 시그니처
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new Blob([...parts, ...central, eocd], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+}
+
+function colName(n) {   // 1 → A, 27 → AA
+  let s = "";
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+/** head/rows 를 워크시트 XML로. 문자열은 inlineStr로 넣어 sharedStrings.xml을 생략한다. */
+function sheetXml(head, rows, widths) {
+  const line = (cells, rowNum, styleId) =>
+    `<row r="${rowNum}">` +
+    cells.map((v, i) => {
+      const ref = colName(i + 1) + rowNum;
+      const s = styleId ? ` s="${styleId}"` : "";
+      if (v === "" || v == null) return `<c r="${ref}"${s}/>`;
+      if (typeof v === "number" && Number.isFinite(v)) return `<c r="${ref}"${s}><v>${v}</v></c>`;
+      return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${escapeXml(v)}</t></is></c>`;
+    }).join("") +
+    `</row>`;
+
+  const cols = widths && widths.length
+    ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>`
+    : "";
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    cols +
+    `<sheetData>` + line(head, 1, 1) + rows.map((r, i) => line(r, i + 2, 0)).join("") + `</sheetData>` +
+    `</worksheet>`;
+}
+
+const XLSX_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="2">
+<font><sz val="11"/><name val="맑은 고딕"/></font>
+<font><b/><sz val="11"/><name val="맑은 고딕"/></font>
+</fonts>
+<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+<borders count="1"><border/></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="2">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+function buildXlsx(sheets) {
+  const enc = new TextEncoder();
+  const files = [];
+  const add = (name, text) => files.push({ name, data: enc.encode(text) });
+
+  add("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("\n")}
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`);
+
+  add("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`);
+
+  add("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}">
+<sheets>${sheets.map((s, i) => `<sheet name="${escapeXml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>
+</workbook>`);
+
+  add("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("\n")}
+<Relationship Id="rId${sheets.length + 1}" Type="${R}/styles" Target="styles.xml"/>
+</Relationships>`);
+
+  add("xl/styles.xml", XLSX_STYLES);
+  sheets.forEach((s, i) => add(`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s.head, s.rows, s.widths)));
+
+  return zipStore(files);
+}
+
+$("#expXlsx").addEventListener("click", () => {
+  const daily = buildDailyTable();
+  const stat = buildStatTable();
+  if (DB.students.length === 0) { alert("학생 명단이 비어 있습니다."); return; }
+
+  const blob = buildXlsx([
+    { name: "일별기록", head: daily.head, rows: daily.rows, widths: [6, 14, ...daily.days.map(() => 12)] },
+    { name: "누적통계", head: stat.head, rows: stat.rows, widths: [6, 14, ...stat.head.slice(2).map(() => 10)] },
+  ]);
+  download(blob, `${fileStamp()}_출결.xlsx`);
+});
+
+/* ═══════════════════════════════════════════════════════════
+   백업 / 복원
+   ═══════════════════════════════════════════════════════════ */
+
+function exportBackup(silent) {
+  const stamp = ymd(new Date());
+  const payload = { ...DB, lastBackup: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  download(blob, `attendance-backup-${stamp}.json`);
+  DB.lastBackup = payload.lastBackup;
+  saveNow();
+  if (!silent) { renderBanners(); renderSettings(); }
+}
+
+$("#expBackup").addEventListener("click", () => exportBackup(false));
+
+$("#impBackupBtn").addEventListener("click", () => $("#impBackupFile").click());
+
+$("#impBackupFile").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";                 // 같은 파일을 다시 고를 수 있게 초기화
+  if (!file) return;
+
+  let incoming;
+  try {
+    incoming = JSON.parse(await file.text());
+  } catch (err) {
+    alert("이 파일을 읽을 수 없습니다. 백업 JSON 파일인지 확인해 주세요.");
+    return;
+  }
+  if (!incoming || typeof incoming !== "object" || !Array.isArray(incoming.students)) {
+    alert("출결 백업 파일 형식이 아닙니다.");
+    return;
+  }
+
+  const hasData = DB.students.length > 0 || Object.keys(DB.records).length > 0;
+  const msg =
+    `복원할 백업: 학생 ${incoming.students.length}명 · 기록 ${Object.keys(incoming.records || {}).length}일\n\n` +
+    (hasData
+      ? "현재 데이터를 모두 덮어씁니다. 안전을 위해 지금 데이터를 먼저 백업 파일로 내려드립니다.\n\n계속할까요?"
+      : "이 내용으로 복원할까요?");
+  if (!confirm(msg)) return;
+
+  if (hasData) exportBackup(true);      // 되돌릴 수 있게 현재 상태를 먼저 저장
+
+  DB = migrate(incoming);
+  saveNow();
+  state.expanded = null;
+  renderAll();
+  alert("복원했습니다.");
+});
+
+/* ═══════════════════════════════════════════════════════════
+   시작
+   ═══════════════════════════════════════════════════════════ */
+
+for (const btn of $$("nav.tabs button")) {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+}
+
+/** localStorage를 실제로 쓸 수 있는지 확인 (file:// 에서 막히는 브라우저가 있다) */
+(function checkStorage() {
+  try {
+    localStorage.setItem("__probe__", "1");
+    localStorage.removeItem("__probe__");
+    state.storageOK = true;
+  } catch (e) {
+    state.storageOK = false;
+  }
+})();
+
+load();
+renderAll();
+</script>

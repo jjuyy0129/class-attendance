@@ -1,0 +1,4 @@
+.claude/
+attendance-backup-*.json
+*.xlsx
+*.csv
