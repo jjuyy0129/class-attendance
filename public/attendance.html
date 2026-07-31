@@ -249,6 +249,8 @@
 
     <div class="card">
       <h2>학생 명단</h2>
+      <p class="banner" id="rosterLocked" hidden></p>
+      <div id="rosterEditor">
       <p class="note">
         엑셀에서 <strong>번호·이름 두 열을 복사해 아래에 붙여넣으세요</strong> (Ctrl+V).
         <code>번호[Tab]이름</code>, <code>번호,이름</code>, <code>1 김민준</code>, 이름만 있는 줄 모두 인식합니다.
@@ -260,6 +262,7 @@
         <button class="btn" id="rosterLoadCurrent">현재 명단 불러오기</button>
       </div>
       <div id="rosterResult" style="margin-top:12px"></div>
+      </div>
     </div>
 
     <div class="card">
@@ -280,6 +283,34 @@
 
 <script>
 "use strict";
+
+/* ╔═══════════════════════════════════════════════════════════╗
+   ║  고정 명단 — 여기만 고치면 됩니다                          ║
+   ╚═══════════════════════════════════════════════════════════╝
+
+   students 배열을 채우면 그 명단이 모든 기기에 고정으로 나타납니다.
+   (브라우저마다 따로 등록할 필요가 없어집니다.)
+
+   비워 두면 예전처럼 설정 탭에서 붙여넣어 등록하는 방식으로 동작합니다.
+
+   작성 규칙
+     { no: 번호, name: "이름" }  형태로 한 줄에 한 명씩, 쉼표로 구분.
+     이름에 큰따옴표(")가 들어가면 \" 로 써야 합니다.
+
+   ⚠ 번호가 학생의 고유 키입니다.
+     학년 중간에 번호를 바꾸면 그 학생의 과거 기록과 연결이 끊깁니다.
+     전학·번호 변경이 생기면 줄을 지우지 말고 그대로 두세요 —
+     명단에서 빠진 학생은 자동으로 "빠짐" 처리되고 기록은 보존됩니다.
+
+   동명이인이 있어도 번호가 다르므로 별개 학생으로 정상 처리됩니다. */
+
+const FIXED_ROSTER = {
+  className: "",        // 예: "3학년 2반" — 비우면 설정 탭에서 입력한 값을 씁니다
+  students: [
+    // { no: 1, name: "홍길동" },
+    // { no: 2, name: "김철수" },
+  ],
+};
 
 /* ═══════════════════════════════════════════════════════════
    상수 및 상태
@@ -450,6 +481,41 @@ function migrate(obj) {
   }
   db.lastBackup = obj.lastBackup || null;
   return db;
+}
+
+/** 고정 명단이 설정돼 있는가 */
+function hasFixedRoster() {
+  return Array.isArray(FIXED_ROSTER.students) && FIXED_ROSTER.students.length > 0;
+}
+
+/* 고정 명단을 DB에 덮어씌운다.
+   id를 번호에서 결정적으로 만드는(`f1`, `f2`…) 것이 핵심이다. 기기마다 id가 같아야
+   한 PC에서 내려받은 백업 JSON을 다른 PC에서 복원했을 때 기록이 학생과 다시 이어진다.
+   newId()처럼 시각 기반으로 만들면 기기마다 달라져서 이 연결이 깨진다. */
+function applyFixedRoster() {
+  if (!hasFixedRoster()) return;
+
+  const students = [];
+  const seen = new Set();
+
+  for (const r of FIXED_ROSTER.students) {
+    if (!r || !r.name) continue;
+    const no = Number(r.no);
+    if (!Number.isFinite(no)) continue;
+    const id = "f" + no;
+    if (seen.has(id)) continue;          // 번호 중복 — 첫 줄만 살린다
+    seen.add(id);
+    students.push({ id, no, name: String(r.name).trim() });
+  }
+
+  // 고정 명단에 없는 학생(전학 등)은 지우지 않고 빠짐 처리 — 과거 기록이 사라지면 안 된다
+  for (const st of DB.students) {
+    if (seen.has(st.id)) continue;
+    students.push({ ...st, retired: true });
+  }
+
+  DB.students = students;
+  if (FIXED_ROSTER.className) DB.settings.className = FIXED_ROSTER.className;
 }
 
 let saveTimer = null;
@@ -902,6 +968,18 @@ function renderSettings() {
   $("#setClass").value = s.className;
   $("#setOnTime").value = s.onTime;
   $("#setLateAfter").value = s.lateAfter;
+
+  // 고정 명단이 켜져 있으면 붙여넣기 UI를 감춘다 — 고쳐도 새로고침하면 되돌아가서 혼란스럽다
+  const fixed = hasFixedRoster();
+  $("#rosterEditor").hidden = fixed;
+  $("#rosterLocked").hidden = !fixed;
+  if (fixed) {
+    $("#rosterLocked").innerHTML =
+      `이 사이트는 <strong>명단이 고정</strong>돼 있습니다 — 접속하는 모든 기기에서 같은 ` +
+      `${activeStudents().length}명이 나타나며, 기기마다 따로 등록할 필요가 없습니다.<br>` +
+      `명단을 바꾸려면 <code>attendance.html</code> 맨 위 <code>FIXED_ROSTER</code> 부분을 고쳐 다시 배포하세요.`;
+  }
+  $("#setClass").disabled = fixed && !!FIXED_ROSTER.className;
   $("#ruleExplain").innerHTML =
     `현재 규칙 — ` +
     `<span class="tag normal">${escapeHtml(s.onTime)} 이전 = 정상</span> · ` +
@@ -1381,6 +1459,7 @@ $("#impBackupFile").addEventListener("change", async (e) => {
   if (hasData) exportBackup(true);      // 되돌릴 수 있게 현재 상태를 먼저 저장
 
   DB = migrate(incoming);
+  applyFixedRoster();          // 복원한 백업의 옛 명단이 고정 명단을 덮어쓰지 않게
   saveNow();
   state.expanded = null;
   renderAll();
@@ -1407,5 +1486,6 @@ for (const btn of $$("nav.tabs button")) {
 })();
 
 load();
+applyFixedRoster();
 renderAll();
 </script>
